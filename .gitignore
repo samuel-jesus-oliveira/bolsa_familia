@@ -1,4 +1,5 @@
-dados\
-*.csv
 venv/
+.vscode/
+__pycache__/
+dados/*.csv
 .ipynb_checkpoints/

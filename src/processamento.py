@@ -1,5 +1,5 @@
 from pyspark.sql import SparkSession 
-from pyspark.sql.functions import col, regexp_replace, sum, avg, count, desc, round
+from pyspark.sql.functions import col, regexp_replace, sum, avg, count, desc, round, format_number
 import matplotlib.pyplot as plt
 
 
@@ -25,24 +25,24 @@ df.printSchema()
 
 #padronização dos dados
 
-df_tratado = df.withColumnRenamed(\
-    "MÊS COMPETÊNCIA", "mes_competencia") \
-    .withColumnRenamed("MÊS REFERÊNCIA", "mes_referencia") \
-    .withColumnRenamed("UF", "uf") \
-    .withColumnRenamed("CÓDIGO MUNICÍPIO SIAFI", "codigo_municipio_siafi") \
-    .withColumnRenamed("NOME MUNICÍPIO", "nome_municipio") \
-    .withColumnRenamed("CPF FAVORECIDO", "cpf_favorecido") \
-    .withColumnRenamed("NIS FAVORECIDO", "nis_favorecido") \
-    .withColumnRenamed("NOME FAVORECIDO", "nome_favorecido") \
-    .withColumnRenamed("VALOR PARCELA", "valor_parcela")
+##df_tratado = df.withColumnRenamed(\
+##    "MÊS COMPETÊNCIA", "mes_competencia") \
+##    .withColumnRenamed("MÊS REFERÊNCIA", "mes_referencia") \
+##    .withColumnRenamed("UF", "uf") \
+##    .withColumnRenamed("CÓDIGO MUNICÍPIO SIAFI", "codigo_municipio_siafi") \
+##    .withColumnRenamed("NOME MUNICÍPIO", "nome_municipio") \
+##    .withColumnRenamed("CPF FAVORECIDO", "cpf_favorecido") \
+##    .withColumnRenamed("NIS FAVORECIDO", "nis_favorecido") \
+##    .withColumnRenamed("NOME FAVORECIDO", "nome_favorecido") \
+##    .withColumnRenamed("VALOR PARCELA", "valor_parcela")
 
 #criando dicionario
 
 df_tratado = df
 
 colunas_padrao = {
-        "MÊS COMPETÊNCIA": "mes_competencia",
-        "MÊS REFERÊNCIA": "mes_referencia",
+        "MÊS COMPETÊNCIA": "data_competencia",
+        "MÊS REFERÊNCIA": "data_referencia",
         "UF": "uf",
         "CÓDIGO MUNICÍPIO SIAFI": "codigo_municipio_siafi",
         "NOME MUNICÍPIO": "nome_municipio",
@@ -76,24 +76,29 @@ df_tratado = df_tratado.toDF(
 df_tratado = (
     df_tratado
     .dropna()
-    .withColumn(
-    "valor_parcela",
-    regexp_replace(col("valor_parcela"), "," , "."))
-    .withColumn(
-    "valor_parcela",
-    col("valor_parcela").cast("decimal(10,2)"))
-
-)
+    .withColumn("valor_parcela", regexp_replace(col("valor_parcela"), "," , "."))
+    .withColumn("valor_parcela", col("valor_parcela").cast("decimal(10,2)"))
+    )
 df_tratado.agg(
     round(sum("valor_parcela"),2).alias("total_pago"),
     avg("valor_parcela").alias("media_pagamento")
     
-).show()
+).show(truncate=False)
 
-df_tratado.groupby("uF")\
-    .agg(sum("valor_parcela").alias("total_pago"))\
-    .orderBy("total_pago", ascending=False)\
+# Código corrigido (total_pago_numerico em todos os lugares)
+df_tratado.groupBy("uf") \
+    .agg(sum("valor_parcela").alias("total_pago_numerico")) \
+    .orderBy("total_pago_numerico", ascending=False) \
+    .withColumn("total_pago", 
+        regexp_replace(
+            regexp_replace(
+                regexp_replace(format_number("total_pago_numerico", 2), r',', 'X'), 
+                r'\.', ','),                                                  
+                r'X', '.')                                                   
+    ) \
+    .select("uf", "total_pago") \
     .show(26)
+
 
 
 df_tratado = df_tratado.withColumn(
@@ -131,6 +136,8 @@ plt.show()
 
 df_tratado.show(5, truncate=False)
 df_tratado.printSchema()
+
+import pkg_resources
 
 
 
